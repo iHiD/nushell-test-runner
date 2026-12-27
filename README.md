@@ -66,6 +66,15 @@ There are two scripts you can use to benchmark the test runner:
 These scripts can give a rough estimation of the test runner's performance.
 Bear in mind though that the performance on Exercism's production servers is often lower.
 
+## Run a program
+
+`bin/run-program.sh <program-dir>` runs `main.nu` in that directory once, with `nu`.
+The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script, and the program's library uses them.
+The library opens a pipe for each call and closes it again, so the caller keeps both pipes open for reading and writing.
+The program's output, error output and exit code are Nushell's own.
+Nushell is interpreted, so the runner has no build script.
+`bin/run-program-tests.sh` tests the script with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
+
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
 [exercism]: https://exercism.org
