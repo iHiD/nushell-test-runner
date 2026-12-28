@@ -17,12 +17,19 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
-# The program inherits this open end of the calls pipe, so a caller that reads
-# the pipe until it closes also reads the program's calls.
-if [ -n "${INTEROP_CALLS:-}" ]; then
-    exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+support=$(cd "$(dirname "$0")/../program-support" && pwd)
+cd "$1" || exit 1
+
+# With no caller, the program runs as it is.
+if [ -z "${INTEROP_CALLS:-}" ]; then
+    exec nu -n main.nu
 fi
 
-cd "$1" || exit 1
-exec nu main.nu
+# The program inherits this open end of the calls pipe, so a caller that reads
+# the pipe until it closes also reads the program's calls.
+exec 9> "${INTEROP_CALLS}"
+printf '@launched\tprograms.stdout\tprograms.stdout_per_line\n' >&9
+
+# `source` reads main.nu after the `use`, so main.nu calls the `print` in worlds_stdout.nu.
+exec nu -n -c "use ${support}/worlds_stdout.nu *
+source main.nu"
