@@ -75,7 +75,16 @@ The program's output, error output and exit code are Nushell's own.
 Nushell is interpreted, so the runner has no build script.
 `bin/run-program-tests.sh` tests the script with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then each feature, separated by tabs.
+
+### Prints
+
+With `programs.stdout_per_line`, each `print` reaches the caller as `@stdout_written`, with the line of `main.nu` that called it, in place of stdout.
+`program-support/worlds_stdout.nu` exports its own `print`, and the program runs as `source main.nu` after `use` of that file, so `main.nu` calls it.
+Nushell gives the rest argument of a command the place of its call, even when it is empty, and the hook turns that place into a line.
+A print from another file, such as the world's library, has an empty line.
+A value that isn't a string is written as a table, as the built-in `print` writes it.
+`print --stderr` and the value of the program's last line still go to stderr and stdout.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
