@@ -75,7 +75,21 @@ The program's output, error output and exit code are Nushell's own.
 Nushell is interpreted, so the runner has no build script.
 `bin/run-program-tests.sh` tests the script with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then each feature, separated by tabs.
+
+### Errors
+
+With `programs.structured_errors`, the runner sends each error as `@error_raised`, and each place that led to it as `@error_frame_added`, innermost first.
+Nushell's own error text still goes to stderr, and the exit code is 1, as before.
+
+Nushell parses the whole file before it runs any of it.
+`program-support/check.nu` checks `main.nu` with `nu-check` first.
+If it doesn't parse, the check reads the code, message, line and column from the error that `nu --error-style plain` writes, and where the error ends from `nu --ide-check`.
+A parser code that means the code can't be read, such as `nu::parser::unexpected_eof`, is a `syntax` error, and any other parser code, such as `nu::parser::type_mismatch`, is a `compile` error.
+
+The program runs inside `try { source main.nu }`, and `program-support/worlds_errors.nu` turns the caught error into events.
+With `NU_BACKTRACE=1`, an error holds each call that led to it, so each frame names the command that was running.
+That setting also changes the message of an error that a program catches itself after it passed through a call, so a program with `try` in it runs without the setting, and its errors have one frame.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
