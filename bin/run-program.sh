@@ -32,14 +32,24 @@ if [ -f .worlds-traced/main.nu ]; then
     features="${features}	programs.executed_lines"
     program="$(pwd)/.worlds-traced/main.nu"
 fi
+features="${features}	programs.structured_errors	programs.stdout_per_line"
 
 # The program inherits this open end of the calls pipe, so a caller that reads
 # the pipe until it closes also reads the program's calls.
 exec 9> "${INTEROP_CALLS}"
 printf '@launched\t%s\n' "${features}" >&9
 
-if [ "${program}" = "main.nu" ]; then
-    exec nu -n main.nu
+# NU_BACKTRACE makes an error carry each call that led to it.
+# It also changes the message of an error that the program catches itself, so a program with `try` runs without it.
+if ! grep -qw try main.nu; then
+    export NU_BACKTRACE=1
 fi
-exec nu -n -c "use ${support}/worlds_trace.nu *
-source ${program}"
+tracer=""
+if [ "${program}" != "main.nu" ]; then
+    tracer="use ${support}/worlds_trace.nu *"
+fi
+# `source` reads main.nu after the `use` lines, so main.nu calls the `print` in worlds_stdout.nu.
+exec nu -n -c "use ${support}/worlds_errors.nu
+use ${support}/worlds_stdout.nu *
+${tracer}
+try { source ${program} } catch {|error| worlds_errors report \$error }"
