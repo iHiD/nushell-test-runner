@@ -92,11 +92,31 @@ def runtime-error-raised [error: record] {
 }
 
 # Where an error's first label points, with the text there, which for a call is the command's name.
+# A place in a traced copy of main.nu is moved back to the same place in the student's own file.
 def place-of [error: record] {
   let location = $error.labels?.0?.location?
   if $location == null or not ($location.file | path exists) { return {} }
-  let start = position $location.file $location.start
-  let end = position $location.file $location.end
-  let word = open --raw $location.file | into binary | bytes at ($location.start)..<($location.end) | decode utf-8
-  {file: ($location.file | path basename), line: $start.line, column: $start.column, end_line: $end.line, end_column: $end.column, word: $word}
+  let map = $"($location.file).inserts.nuon"
+  let place = if ($map | path exists) {
+    let traced = open $map
+    {file: $traced.source, start: (untraced $traced.inserts $location.start), end: (untraced $traced.inserts $location.end)}
+  } else {
+    $location
+  }
+  let start = position $place.file $place.start
+  let end = position $place.file $place.end
+  let word = open --raw $place.file | into binary | bytes at ($place.start)..<($place.end) | decode utf-8
+  {file: ($place.file | path basename), line: $start.line, column: $start.column, end_line: $end.line, end_column: $end.column, word: $word}
+}
+
+# The place in the student's file of a place in the traced copy, from the calls inserted before it.
+def untraced [inserts: list, at: int] {
+  mut shift = 0
+  for insert in $inserts {
+    let traced_at = $insert.at + $shift
+    if $traced_at > $at { break }
+    if $at < $traced_at + $insert.length { return $insert.at }
+    $shift += $insert.length
+  }
+  $at - $shift
 }

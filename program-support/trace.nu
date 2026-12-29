@@ -35,6 +35,9 @@ def main [file: string, out: string] {
   }
   $parts = ($parts | append ($bytes | bytes at $from..))
   $parts | bytes collect | save --force --raw $out
+  # worlds_errors.nu reads this to give an error the student's own columns.
+  {source: ($file | path expand), inserts: ($inserts | each {|i| {at: $i.at, length: ($i.text | str length -b)} })}
+  | to nuon | save --force --raw $"($out).inserts.nuon"
   if not (nu-check ($out | path expand)) { exit 1 }
 }
 
