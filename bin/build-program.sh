@@ -26,11 +26,8 @@ traced=.worlds-traced
 staging=$(mktemp -d)
 cp -R ./. "${staging}/"
 rm -r "${staging:?}/${traced}" 2> /dev/null
-quietly() { env -u INTEROP_CALLS -u INTEROP_REPLIES "$@" > /dev/null 2>&1; }
-checked() { env -u INTEROP_CALLS -u INTEROP_REPLIES nu -n -c "$1" 2> /dev/null | grep -q true; }
-if checked 'nu-check main.nu' &&
-    quietly nu -n "${support}/trace.nu" main.nu "${staging}/main.nu" &&
-    checked "use ${support}/worlds_trace.nu *; nu-check ${staging}/main.nu"; then
+# trace.nu fails if main.nu doesn't parse, or the traced copy doesn't.
+if env -u INTEROP_CALLS -u INTEROP_REPLIES nu -n "${support}/trace.nu" main.nu "${staging}/main.nu" > /dev/null 2>&1; then
     rm -r "${traced}" 2> /dev/null
     mv "${staging}" "${traced}"
 else

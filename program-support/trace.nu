@@ -5,6 +5,10 @@
 # Usage: nu -n trace.nu main.nu traced/main.nu
 #
 # For example, line 3 `let x = (double 2)` becomes `__wl 3; let x = (double 2); __wv 3 "x" $x`.
+# If main.nu doesn't parse, or the traced copy doesn't, it exits with 1.
+
+# The traced copy is checked with the inserted commands in scope.
+use worlds_trace.nu *
 
 # Statements that run when the file is parsed, so they never start a line.
 const PARSE_TIME = [use export "export def" "export use" def alias module const overlay extern]
@@ -16,6 +20,8 @@ const NO_INPUT = [let mut for while loop return break continue if match try "err
 const RUN_ONCE = [if match try]
 
 def main [file: string, out: string] {
+  # nu-check reads a relative path from this script's folder.
+  if not (nu-check ($file | path expand)) { exit 1 }
   let src = open --raw $file
   let signatures = student-signatures $src
   let inserts = walk {src: $src, signatures: $signatures} $src 0 {statements: true}
@@ -29,6 +35,7 @@ def main [file: string, out: string] {
   }
   $parts = ($parts | append ($bytes | bytes at $from..))
   $parts | bytes collect | save --force --raw $out
+  if not (nu-check ($out | path expand)) { exit 1 }
 }
 
 def line-of [src: string, at: int] {
@@ -144,18 +151,10 @@ def nested [file: record, text: string, start: int, line: int, call: any, head: 
 }
 
 # Finds the Block and Closure expressions anywhere inside one pipeline, without going into them.
+# A block is only its id in the parsed JSON, so every one in the pipeline's JSON text is one of its own.
+# Searching the text is much faster than walking the parsed records.
 def blocks-in [node: any] {
-  let t = $node | describe -d | get type
-  if $t == "record" {
-    let e = $node.expr?
-    if ($e | describe -d | get type) == "record" and (($e.Block? != null) or ($e.Closure? != null)) and $node.span? != null {
-      [$node]
-    } else {
-      $node | values | each {|v| blocks-in $v } | flatten
-    }
-  } else if $t == "list" {
-    $node | each {|v| blocks-in $v } | flatten
-  } else {
-    []
-  }
+  $node | to json -r
+  | parse -r '\{"expr":\{"(?<kind>Block|Closure)":(?<id>\d+)\},"span":\{"start":(?<start>\d+),"end":(?<end>\d+),"span_source":(?<source>"(?:[^"\\]|\\.)*")\}'
+  | each {|b| {expr: (if $b.kind == "Block" { {Block: ($b.id | into int)} } else { {Closure: ($b.id | into int)} }), span: {start: ($b.start | into int), end: ($b.end | into int), span_source: ($b.source | from json)}} }
 }
