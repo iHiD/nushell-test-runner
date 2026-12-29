@@ -17,12 +17,29 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
-# The program inherits this open end of the calls pipe, so a caller that reads
-# the pipe until it closes also reads the program's calls.
-if [ -n "${INTEROP_CALLS:-}" ]; then
-    exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+support=$(cd "$(dirname "$0")/../program-support" && pwd)
+cd "$1" || exit 1
+
+# With no caller, the program runs as it is.
+if [ -z "${INTEROP_CALLS:-}" ]; then
+    exec nu -n main.nu
 fi
 
-cd "$1" || exit 1
-exec nu main.nu
+# bin/build-program.sh writes the traced copy, if main.nu and the traced copy parse.
+features="programs.stdout"
+program="main.nu"
+if [ -f .worlds-traced/main.nu ]; then
+    features="${features}	programs.executed_lines"
+    program="$(pwd)/.worlds-traced/main.nu"
+fi
+
+# The program inherits this open end of the calls pipe, so a caller that reads
+# the pipe until it closes also reads the program's calls.
+exec 9> "${INTEROP_CALLS}"
+printf '@launched\t%s\n' "${features}" >&9
+
+if [ "${program}" = "main.nu" ]; then
+    exec nu -n main.nu
+fi
+exec nu -n -c "use ${support}/worlds_trace.nu *
+source ${program}"
