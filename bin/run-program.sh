@@ -30,9 +30,6 @@ fi
 exec 9> "${INTEROP_CALLS}"
 printf '@launched\tprograms.stdout\tprograms.structured_errors\n' >&9
 
-# Parsing `use maze.nu` must not reach the caller, so the check runs with no pipes.
-env -u INTEROP_CALLS -u INTEROP_REPLIES nu -n "${support}/check.nu" >&9 || exit 1
-
 # NU_BACKTRACE makes an error carry each call that led to it.
 # It also changes the message of an error that the program catches itself, so a program with `try` runs without it.
 if ! grep -qw try main.nu; then

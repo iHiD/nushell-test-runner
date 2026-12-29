@@ -1,8 +1,9 @@
 #!/usr/bin/env sh
 
 # Synopsis:
-# Test bin/run-program.sh by running the programs in program-tests with a
-# stand-in for the caller on the other end of the two named pipes.
+# Test bin/build-program.sh and bin/run-program.sh by building and running the
+# programs in program-tests with a stand-in for the caller on the other end of
+# the two named pipes.
 
 # Output:
 # One line per test, and the differences for each test that fails.
@@ -12,12 +13,13 @@
 
 exit_code=0
 
-# Runs the program in program-tests/$1, and answers each call with the next
+# Builds and runs a copy of the program in program-tests/$1, and answers each call with the next
 # argument (or "ok" once they run out). It sets calls, output and actual_exit_code.
 run_program() {
-    program_dir=$(realpath "program-tests/$1")
-    shift
     work_dir=$(mktemp -d)
+    program_dir="${work_dir}/program"
+    cp -R "program-tests/$1" "${program_dir}"
+    shift
     mkfifo "${work_dir}/calls" "${work_dir}/replies"
     touch "${work_dir}/received"
 
@@ -25,8 +27,11 @@ run_program() {
     # caller keeps both pipes open for reading and writing.
     exec 3<> "${work_dir}/calls" 4<> "${work_dir}/replies"
 
-    INTEROP_CALLS="${work_dir}/calls" INTEROP_REPLIES="${work_dir}/replies" \
-        bin/run-program.sh "${program_dir}" > "${work_dir}/output" 2>&1 &
+    # As the engine does, the program runs only if it built.
+    (
+        export INTEROP_CALLS="${work_dir}/calls" INTEROP_REPLIES="${work_dir}/replies"
+        bin/build-program.sh "${program_dir}" && exec bin/run-program.sh "${program_dir}"
+    ) > "${work_dir}/output" 2>&1 &
     pid=$!
 
     (
