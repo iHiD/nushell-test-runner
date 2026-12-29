@@ -25,19 +25,12 @@ if [ -z "${INTEROP_CALLS:-}" ]; then
     exec nu -n main.nu
 fi
 
-# The traced copy goes in a folder of its own, with the world's files, so that its `use` lines find them.
-# Parsing `use maze.nu` must not reach the caller, so the checks and the rewriter run with no pipes.
-# If the student's file doesn't parse, or the traced copy doesn't, the program runs as it is.
+# bin/build-program.sh writes the traced copy, if main.nu and the traced copy parse.
 features="programs.stdout"
 program="main.nu"
-traced=$(mktemp -d)
-cp -R ./. "${traced}/"
-quietly() { env -u INTEROP_CALLS -u INTEROP_REPLIES "$@" 2> /dev/null; }
-if quietly nu -n -c 'nu-check main.nu' | grep -q true &&
-    quietly nu -n "${support}/trace.nu" main.nu "${traced}/main.nu" &&
-    quietly nu -n -c "use ${support}/worlds_trace.nu *; nu-check ${traced}/main.nu" | grep -q true; then
+if [ -f .worlds-traced/main.nu ]; then
     features="${features}	programs.executed_lines"
-    program="${traced}/main.nu"
+    program="$(pwd)/.worlds-traced/main.nu"
 fi
 
 # The program inherits this open end of the calls pipe, so a caller that reads

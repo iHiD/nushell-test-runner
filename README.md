@@ -72,7 +72,7 @@ Bear in mind though that the performance on Exercism's production servers is oft
 The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script, and the program's library uses them.
 The library opens a pipe for each call and closes it again, so the caller keeps both pipes open for reading and writing.
 The program's output, error output and exit code are Nushell's own.
-Nushell is interpreted, so the runner has no build script.
+`bin/build-program.sh <program-dir>` runs once before the scenarios, and prepares what each run of `bin/run-program.sh` needs.
 `bin/run-program-tests.sh` tests the script with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
 `bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then each feature, separated by tabs.
@@ -80,7 +80,7 @@ Nushell is interpreted, so the runner has no build script.
 ### Lines and variables
 
 With `programs.executed_lines`, the runner sends `@line_started` before each statement of `main.nu` runs, and `@variable_changed` after each `let`, `mut` and assignment.
-`program-support/trace.nu` writes a traced copy of `main.nu` into a temporary folder, with the program's other files beside it.
+`bin/build-program.sh` checks that `main.nu` parses, and `program-support/trace.nu` writes a traced copy of it into `.worlds-traced` in the program's folder, with the program's other files beside it.
 It parses the file with Nushell's own `ast` command, and inserts calls to `__wl` and `__wv` on each statement's own line, so no line moves.
 For example, `let x = (walk 2)` on line 3 becomes `__wl 3; let x = (walk 2); __wv 3 "x" $x`.
 `program-support/worlds_trace.nu` defines those two commands, and the program runs as `source` of the traced copy after `use` of that file.
