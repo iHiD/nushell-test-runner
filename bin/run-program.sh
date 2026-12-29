@@ -17,12 +17,23 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
-# The program inherits this open end of the calls pipe, so a caller that reads
-# the pipe until it closes also reads the program's calls.
-if [ -n "${INTEROP_CALLS:-}" ]; then
-    exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+support=$(cd "$(dirname "$0")/../program-support" && pwd)
+cd "$1" || exit 1
+
+# With no caller, the program runs as it is.
+if [ -z "${INTEROP_CALLS:-}" ]; then
+    exec nu -n main.nu
 fi
 
-cd "$1" || exit 1
-exec nu main.nu
+# The program inherits this open end of the calls pipe, so a caller that reads
+# the pipe until it closes also reads the program's calls.
+exec 9> "${INTEROP_CALLS}"
+printf '@launched\tprograms.stdout\tprograms.structured_errors\n' >&9
+
+# NU_BACKTRACE makes an error carry each call that led to it.
+# It also changes the message of an error that the program catches itself, so a program with `try` runs without it.
+if ! grep -qw try main.nu; then
+    export NU_BACKTRACE=1
+fi
+exec nu -n -c "use ${support}/worlds_errors.nu
+try { source main.nu } catch {|error| worlds_errors report \$error }"
